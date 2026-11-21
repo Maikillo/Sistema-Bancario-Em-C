@@ -1,106 +1,68 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <locale.h>
+#include <math.h>
+#include <errno.h>
+#include <ctype.h>
 
-void Loging(){
-    printf("*-> Devs do Softwere: Marcos, Thierry. <-*\n");
-    printf("*==========================*\n");
-    printf("*-> Matrículas no CEFET  <-*\n");
-    printf("*-> Marcos = 20252021767  <-*\n");
-    printf("*-> Thierry = 20252021838 <-*\n");
-    printf("*----> CAIXA ELETRÔNICO <---*\n");
-    printf("*---->  BANCO CEFET MG  <---*\n");
-    printf("*===========================*\n\n");
+/* Exercício de Marcos e Thierry. Contas demonstrativas, sem dados reais. */
+static int linha(const char *mensagem, char *buffer, size_t tamanho) {
+    printf("%s", mensagem);
+    if (!fgets(buffer, (int)tamanho, stdin)) return 0;
+    if (!strchr(buffer, '\n') && !feof(stdin)) {
+        int c; while ((c = getchar()) != '\n' && c != EOF) {}
+        buffer[0] = '\0'; return 1;
+    }
+    buffer[strcspn(buffer, "\r\n")] = '\0'; return 1;
 }
-void Menu(){
-    printf("=============================\n");
-    printf("============ MENU ===========\n");
-    printf("=============================\n\n");
-    printf(" 1 - SALDO \n");
-    printf(" 2 - SAQUE \n");
-    printf(" 3 - DEPOSITO \n");
-    printf(" 4 - TRANSFERÊNCIA \n");
-    printf(" 5 - RELATÓRIO \n");
-    printf(" 6 - SAIR \n");
-} 
 
-int main(){ 
-    setlocale(LC_ALL, "pt_BR.UTF-8");
-    system("chcp 65001 > nul");
-    Loging();
-    char conta[20], senha[20];
-    char contaCorreta1[] = "20252021767";
-    char senhaCorreta1[] = "marcos";
-    char contaCorreta2[] = "20252021838";
-    char senhaCorreta2[] = "thierry";
-
-    int loginValido = 0; 
-
-    do {
-        printf("Digite sua conta: ");
-        scanf("%s", conta);
-
-        printf("Digite sua senha: ");
-        scanf("%s", senha);
-
-        
-        if(strcmp(conta, contaCorreta1) == 0 && strcmp(senha, senhaCorreta1) == 0){
-            loginValido = 1;
-        }
-    
-        else if(strcmp(conta, contaCorreta2) == 0 && strcmp(senha, senhaCorreta2) == 0){
-            loginValido = 1;
-        }
-        else {
-            printf("\nConta ou senha incorreta! Tente novamente.\n\n");
-        }
-
-    } while(loginValido == 0);
-
-    printf("\nLogin realizado com sucesso!\n\n");
-
-    system("cls"); 
-    Menu();
-    float retirada, deposito;
-    int escolha;
-    printf("Escolha a opção do nosso banco: \n");
-    scanf("%d", &escolha);
-    float saldo = 100.0; 
-    switch (escolha)
-    {
-    case(1):
-        saldo == 100.0;
-        printf("O seu saldo atual $ %.2f\n", saldo);
-        break;
-    
-    case(2):
-    printf("Digite o valor que sera sacado: \n");
-    scanf("%f",&retirada);
-    if(retirada <= 0){
-                printf("Não pode retirar valor negativo.");
-            } 
-        else if(retirada > saldo) {
-        printf("Saldo insuficiente!\n");
-    } 
-        else {
-        saldo -= retirada;
-        printf("Saque realizado com sucesso! Saldo atual: R$ %.2f\n", saldo);
+static int numero(const char *mensagem, double *valor) {
+    char buffer[128], *fim;
+    while (linha(mensagem, buffer, sizeof buffer)) {
+        errno = 0; *valor = strtod(buffer, &fim);
+        while (isspace((unsigned char)*fim)) fim++;
+        if (fim != buffer && *fim == '\0' && errno != ERANGE && isfinite(*valor)) return 1;
+        puts("Informe um número válido, usando ponto para decimais.");
     }
-    
-        break;
-    
-    case(3):
-        printf("Qual será o valor do deposito? \n");
-          scanf("%f", &deposito);
-        if(deposito <= 0){
-        printf("Não pode depositar valor negativo");
-    } 
-    else{ 
-        saldo = deposito + saldo;
-        printf("Seu saldo atual: R$ %.2f\n ", saldo);
-        }
-    }
-
     return 0;
+}
+
+int main(void) {
+    const char *contas[] = {"demo-001", "demo-002"};
+    const char *senhas[] = {"demo123", "demo456"};
+    double saldos[] = {100.0, 100.0};
+    char conta[64], senha[64]; int usuario = -1;
+    puts("SIMULADOR BANCÁRIO DIDÁTICO — dados somente em memória");
+    puts("Acessos fictícios: demo-001 / demo123 e demo-002 / demo456");
+    while (usuario < 0) {
+        if (!linha("Conta: ", conta, sizeof conta) || !linha("Senha: ", senha, sizeof senha)) return 0;
+        for (int i = 0; i < 2; i++) if (!strcmp(conta, contas[i]) && !strcmp(senha, senhas[i])) usuario = i;
+        if (usuario < 0) puts("Conta ou senha inválidos.");
+    }
+    for (;;) {
+        double opcao, valor;
+        puts("1 Saldo | 2 Saque | 3 Depósito | 4 Transferência | 5 Relatório | 6 Sair");
+        if (!numero("Opção: ", &opcao) || opcao == 6) return 0;
+        if (opcao == 1 || opcao == 5) {
+            printf("Saldo da conta %s: R$ %.2f\n", contas[usuario], saldos[usuario]); continue;
+        }
+        if (opcao != 2 && opcao != 3 && opcao != 4) { puts("Opção inválida."); continue; }
+        int destino = 1 - usuario;
+        if (opcao == 4) {
+            if (!linha("Conta de destino: ", conta, sizeof conta)) return 0;
+            if (strcmp(conta, contas[destino])) { puts("Destino inválido ou igual à própria conta."); continue; }
+        }
+        if (!numero("Valor: ", &valor)) return 0;
+        if (valor <= 0 || valor > 1000000000.0) { puts("Valor deve ser positivo e até 1 bilhão."); continue; }
+        if (opcao == 3) {
+            if (saldos[usuario] > 1000000000.0 - valor) { puts("Limite de saldo excedido."); continue; }
+            saldos[usuario] += valor;
+        } else {
+            if (valor > saldos[usuario]) { puts("Saldo insuficiente."); continue; }
+            if (opcao == 4 && saldos[destino] > 1000000000.0 - valor) { puts("Limite de destino excedido."); continue; }
+            saldos[usuario] -= valor;
+            if (opcao == 4) saldos[destino] += valor;
+        }
+        printf("Operação concluída. Saldo: R$ %.2f\n", saldos[usuario]);
+    }
 }
